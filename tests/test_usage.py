@@ -153,3 +153,21 @@ def test_lazy_tmux_finalization_persists_usage_in_result_and_public_result(
     assert result["usage"]["total_tokens"] == 3384132
     assert persisted["envelope"]["usage"]["total_tokens"] == 3384132
     assert persisted["envelope"]["usage"]["subagents"][0]["model"] == "claude-sonnet-5"
+
+
+def test_partial_transcript_does_not_report_exact_total(tmp_path: Path) -> None:
+    transcript = tmp_path / "-example" / "session.jsonl"
+    transcript.parent.mkdir()
+    counts = dict(
+        input_tokens=1, output_tokens=2, cache_creation_input_tokens=0, cache_read_input_tokens=0
+    )
+    rows = [
+        None,
+        {"type": "assistant", "requestId": "first", "message": {"usage": counts}},
+        {"type": "assistant", "requestId": "second", "message": {"usage": {"output_tokens": 3}}},
+    ]
+    transcript.write_text("\n".join(map(json.dumps, rows)))
+    usage = extract_claude_usage(cwd="/example", full_session_id="session", projects_root=tmp_path)
+    assert usage["status"] == "partial"
+    assert usage["output_tokens"] == 5
+    assert usage["input_tokens"] is usage["total_tokens"] is None

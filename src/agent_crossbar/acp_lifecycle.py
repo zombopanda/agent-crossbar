@@ -6,7 +6,7 @@ results with actionable remediation so callers can surface clear errors.
 
 - Codex: no native ``codex acp`` subcommand. Uses the standalone
   ``@agentclientprotocol/codex-acp`` package (>= 1.1.7), accessed via
-  ``pnpm dlx @agentclientprotocol/codex-acp@1.1.7 --version``.
+  ``pnpm dlx @agentclientprotocol/codex-acp@2.13.0 --version``.
 - OpenCode: uses the native ``opencode acp`` subcommand directly.
   Readiness probes ``opencode --version`` followed by a nonblocking
   ``opencode acp --help`` to verify the subcommand is available.
@@ -119,10 +119,10 @@ def check_codex_acp_readiness(runner) -> dict:
             "version": None,
         }
 
-    # Step 3: pnpm dlx @agentclientprotocol/codex-acp@1.1.7 --version
+    # Step 3: pnpm dlx @agentclientprotocol/codex-acp@2.13.0 --version
     try:
         result = runner.run(
-            ["pnpm", "dlx", "@agentclientprotocol/codex-acp@1.1.7", "--version"],
+            ["pnpm", "dlx", "@agentclientprotocol/codex-acp@2.13.0", "--version"],
             timeout=30,
         )
     except FileNotFoundError:
@@ -132,7 +132,7 @@ def check_codex_acp_readiness(runner) -> dict:
             "error_code": "pnpm_missing",
             "remediation": (
                 "pnpm is not installed. Install pnpm and run: "
-                "pnpm dlx @agentclientprotocol/codex-acp@1.1.7 --version"
+                "pnpm dlx @agentclientprotocol/codex-acp@2.13.0 --version"
             ),
             "version": None,
         }
@@ -143,7 +143,7 @@ def check_codex_acp_readiness(runner) -> dict:
             "error_code": "codex_acp_probe_failed",
             "remediation": (
                 f"Failed to probe @agentclientprotocol/codex-acp: {exc}. "
-                "Install with: pnpm dlx @agentclientprotocol/codex-acp@1.1.7"
+                "Install with: pnpm dlx @agentclientprotocol/codex-acp@2.13.0"
             ),
             "version": None,
         }
@@ -157,7 +157,7 @@ def check_codex_acp_readiness(runner) -> dict:
                 f"@agentclientprotocol/codex-acp --version exited with "
                 f"code {result.returncode}. "
                 f"stderr: {(result.stderr or '')[:200]}. "
-                "Install with: pnpm dlx @agentclientprotocol/codex-acp@1.1.7"
+                "Install with: pnpm dlx @agentclientprotocol/codex-acp@2.13.0"
             ),
             "version": None,
         }

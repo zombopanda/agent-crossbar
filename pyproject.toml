@@ -1,10 +1,10 @@
 [project]
 name = "agent-crossbar"
-version = "0.4.0"
+version = "0.5.0"
 description = "Agent Crossbar — delegate review, advice, text, and dev work to local coding agents through MCP"
 requires-python = ">=3.11"
 dependencies = [
-    "agent-client-protocol>=0.11.0",
+    "agent-client-protocol>=0.11.0,<1",
     "mcp[cli]>=1.26.0,<2.0.0",
 ]
 
@@ -37,6 +37,8 @@ exclude = [
     "**/AGENTS.md",
     "CLAUDE.md",
     "**/CLAUDE.md",
+    ".agents/",
+    "**/.agents/**",
     ".codex/**",
     "**/.codex/**",
     ".reasonix/",
