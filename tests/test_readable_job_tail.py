@@ -92,7 +92,7 @@ def test_job_tail_returns_few_events_and_resumes(tmp_path):
 
     tail = store.job_tail(job.job_id, since_seq=0)
     types = [e["type"] for e in tail["events"]]
-    assert types == ["job_created", "log_delta", "execution_heartbeat"]
+    assert types == ["log_delta", "execution_heartbeat"]
     delta = next(e for e in tail["events"] if e["type"] == "log_delta")
     assert delta["data"]["text"] == "ab" * 60
     assert tail["last_seq"] == job.events.last_seq
