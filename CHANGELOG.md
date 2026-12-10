@@ -2,7 +2,7 @@
 
 All notable changes to Agent Crossbar.
 
-## [Unreleased]
+## [0.5.1] — 2026-12-10
 
 ### Changed
 - `job_tail` folds consecutive ACP text chunks (`log_delta`, "ACP output
