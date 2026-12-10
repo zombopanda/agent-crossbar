@@ -224,6 +224,33 @@ def _activity_text(value: Any) -> str:
     return redacted[:_ACTIVITY_FIELD_MAX]
 
 
+_ACTIVITY_DETAIL_KEYS = (
+    "command",
+    "cmd",
+    "filePath",
+    "file_path",
+    "path",
+    "pattern",
+    "query",
+    "url",
+)
+
+
+def _activity_detail(update: Any) -> str | None:
+    """Short target of a tool call (command, path, pattern); never contents."""
+    raw = getattr(update, "raw_input", None)
+    if isinstance(raw, dict):
+        for key in _ACTIVITY_DETAIL_KEYS:
+            value = raw.get(key)
+            if isinstance(value, str) and value.strip():
+                return value
+    for location in getattr(update, "locations", None) or []:
+        path = getattr(location, "path", None)
+        if path:
+            return str(path)
+    return None
+
+
 # ── Internal :class:`Client` implementation ─────────────────────────────
 
 
@@ -250,6 +277,8 @@ class _OneShotClient:
         self._on_text_delta = on_text_delta
         self._on_activity = on_activity
         self._tool_status: dict[str, str] = {}
+        self._tool_label: dict[str, str] = {}
+        self._tool_kind: dict[str, str] = {}
         self._cwd = Path(cwd).expanduser().resolve(strict=False) if cwd else None
         self._permission_handler = permission_handler
         self._session_id: str | None = None
@@ -483,10 +512,24 @@ class _OneShotClient:
             if is_start or (status and self._tool_status.get(call_id) != status):
                 if status:
                     self._tool_status[call_id] = status
+                kind = _enum_text(update.kind)
+                if kind:
+                    self._tool_kind[call_id] = kind
+                kind = self._tool_kind.get(call_id)
+                # opencode sends a bare tool name as the start title and nothing
+                # on later updates; keep it per call and add the target once
+                # raw_input / locations show up.
+                title = update.title or self._tool_label.get(call_id)
+                detail = _activity_detail(update)
+                if detail and (not title or not any(ch.isspace() for ch in title)):
+                    title = f"{title or kind or 'tool'} {detail}"
+                if title:
+                    title = _activity_text(title)
+                    self._tool_label[call_id] = title
                 data: dict[str, Any] = {"tool_call_id": call_id[:64]}
                 for key, value in (
-                    ("title", update.title),
-                    ("tool_kind", _enum_text(update.kind)),
+                    ("title", title),
+                    ("tool_kind", kind),
                     ("status", status),
                 ):
                     if value:
