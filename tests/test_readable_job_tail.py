@@ -153,6 +153,90 @@ def test_client_reports_tool_calls_and_plan_compactly():
     assert seen[3][1]["entries"] == [{"content": "step one", "status": "pending"}]
 
 
+def _run_feed(*updates) -> list[dict]:
+    seen: list[tuple[str, dict]] = []
+    client = _OneShotClient(Autonomy.READ_ONLY, on_activity=lambda t, d: seen.append((t, d)))
+    asyncio.run(_feed(client, *updates))
+    return [d for t, d in seen if t == "tool_call"]
+
+
+def test_progress_updates_reuse_start_title():
+    # opencode shape: title only on the start update, bare tool name.
+    calls = _run_feed(
+        ToolCallStart(session_update="tool_call", tool_call_id="c1", title="bash", kind="execute"),
+        ToolCallProgress(
+            session_update="tool_call_update", tool_call_id="c1", status="in_progress"
+        ),
+        ToolCallProgress(session_update="tool_call_update", tool_call_id="c1", status="completed"),
+    )
+    assert [c["title"] for c in calls] == ["bash", "bash", "bash"]
+    assert [c["tool_kind"] for c in calls] == ["execute"] * 3
+
+
+def test_label_derived_from_raw_input_when_title_is_bare():
+    calls = _run_feed(
+        ToolCallStart(session_update="tool_call", tool_call_id="c1", title="read", kind="read"),
+        ToolCallProgress(
+            session_update="tool_call_update",
+            tool_call_id="c1",
+            status="in_progress",
+            raw_input={"filePath": "/repo/src/a.py", "content": "FILE BODY"},
+        ),
+        ToolCallProgress(session_update="tool_call_update", tool_call_id="c1", status="completed"),
+    )
+    assert calls[1]["title"] == "read /repo/src/a.py"
+    assert calls[2]["title"] == "read /repo/src/a.py"
+    assert "FILE BODY" not in str(calls)
+
+
+def test_label_from_command_pattern_and_locations_redacted_and_bounded():
+    calls = _run_feed(
+        ToolCallProgress(
+            session_update="tool_call_update",
+            tool_call_id="a",
+            status="in_progress",
+            kind="execute",
+            raw_input={"command": "curl -H token=abc123SECRETVALUE " + "x" * 400},
+        ),
+        ToolCallProgress(
+            session_update="tool_call_update",
+            tool_call_id="b",
+            status="in_progress",
+            kind="search",
+            raw_input={"pattern": "**/*.py"},
+        ),
+        ToolCallProgress(
+            session_update="tool_call_update",
+            tool_call_id="c",
+            status="in_progress",
+            kind="edit",
+            locations=[{"path": "/repo/b.py"}],
+        ),
+    )
+    assert calls[0]["title"].startswith("execute curl")
+    assert len(calls[0]["title"]) <= 200
+    assert "abc123SECRETVALUE" not in calls[0]["title"]
+    assert calls[1]["title"] == "search **/*.py"
+    assert calls[2]["title"] == "edit /repo/b.py"
+
+
+def test_descriptive_title_is_kept_and_unknown_call_gets_kind_fallback():
+    calls = _run_feed(
+        ToolCallStart(
+            session_update="tool_call", tool_call_id="c1", title="Run unit tests", kind="execute"
+        ),
+        ToolCallProgress(
+            session_update="tool_call_update",
+            tool_call_id="c1",
+            status="in_progress",
+            raw_input={"command": "pytest"},
+        ),
+        ToolCallProgress(session_update="tool_call_update", tool_call_id="z", status="completed"),
+    )
+    assert calls[1]["title"] == "Run unit tests"
+    assert "title" not in calls[2]
+
+
 # ── runtime: plain-text output tail for ACP jobs ─────────────────────
 
 
