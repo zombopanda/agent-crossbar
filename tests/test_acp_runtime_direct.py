@@ -218,6 +218,7 @@ class TestRunAcpJobSuccess:
             on_process_start=ANY,
             before_prompt=ANY,
             on_text_delta=ANY,
+            on_activity=ANY,
             on_execution_heartbeat=ANY,
             permission_handler=ANY,
         )

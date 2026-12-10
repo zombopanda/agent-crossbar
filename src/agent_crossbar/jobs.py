@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from agent_crossbar.envelope import build_result_envelope
+from agent_crossbar.event_coalesce import coalesce_events
 from agent_crossbar.pending_permissions import pending_permissions
 from agent_crossbar.run_handles import run_handles
 from agent_crossbar.tmux_output import (
@@ -834,6 +835,8 @@ class JobStore:
 
         events, last_seq = job.events.read_since_with_cursor(since_seq)
         next_seq = last_seq + 1
+        # Fold token-level ACP text and heartbeat runs into readable events.
+        events = coalesce_events(events)
 
         original_event_count = len(events)
 

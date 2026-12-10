@@ -34,6 +34,7 @@ from typing import Any
 from acp import PROTOCOL_VERSION, spawn_agent_process, text_block
 from acp.schema import (
     AgentMessageChunk,
+    AgentPlanUpdate,
     AllowedOutcome,
     ClientCapabilities,
     DeniedOutcome,
@@ -42,6 +43,8 @@ from acp.schema import (
     SessionConfigOptionSelect,
     SessionConfigSelectGroup,
     SessionConfigSelectOption,
+    ToolCallProgress,
+    ToolCallStart,
     ToolCallUpdate,
 )
 
@@ -206,6 +209,21 @@ class AcpLaunchError(AcpError):
     """The ACP provider process could not be launched."""
 
 
+_ACTIVITY_FIELD_MAX = 200
+_ACTIVITY_PLAN_MAX_ENTRIES = 20
+
+
+def _enum_text(value: Any) -> str | None:
+    if value is None:
+        return None
+    return str(getattr(value, "value", value))
+
+
+def _activity_text(value: Any) -> str:
+    redacted, _ = redact_secrets(" ".join(str(value).split()))
+    return redacted[:_ACTIVITY_FIELD_MAX]
+
+
 # ── Internal :class:`Client` implementation ─────────────────────────────
 
 
@@ -221,6 +239,7 @@ class _OneShotClient:
         autonomy: Autonomy,
         on_text_delta: Callable[[str], None] | None = None,
         *,
+        on_activity: Callable[[str, dict[str, Any]], None] | None = None,
         cwd: str | None = None,
         permission_handler: Callable[
             [ToolCallUpdate, list[PermissionOption]], Awaitable[RequestPermissionResponse]
@@ -229,6 +248,8 @@ class _OneShotClient:
     ) -> None:
         self._autonomy = autonomy
         self._on_text_delta = on_text_delta
+        self._on_activity = on_activity
+        self._tool_status: dict[str, str] = {}
         self._cwd = Path(cwd).expanduser().resolve(strict=False) if cwd else None
         self._permission_handler = permission_handler
         self._session_id: str | None = None
@@ -448,6 +469,43 @@ class _OneShotClient:
                             self._on_text_delta(delta)
                         except Exception:
                             logger.warning("ACP text-delta observer failed", exc_info=True)
+        elif self._on_activity is not None:
+            self._observe_activity(update)
+
+    def _observe_activity(self, update: Any) -> None:
+        """Report tool-call and plan updates as compact, redacted records."""
+        record: tuple[str, dict[str, Any]] | None = None
+        if isinstance(update, (ToolCallStart, ToolCallProgress)):
+            call_id = str(update.tool_call_id)
+            status = _enum_text(update.status)
+            is_start = isinstance(update, ToolCallStart)
+            # Progress updates stream constantly; only report status changes.
+            if is_start or (status and self._tool_status.get(call_id) != status):
+                if status:
+                    self._tool_status[call_id] = status
+                data: dict[str, Any] = {"tool_call_id": call_id[:64]}
+                for key, value in (
+                    ("title", update.title),
+                    ("tool_kind", _enum_text(update.kind)),
+                    ("status", status),
+                ):
+                    if value:
+                        data[key] = _activity_text(value)
+                record = ("tool_call", data)
+        elif isinstance(update, AgentPlanUpdate):
+            entries = [
+                {
+                    "content": _activity_text(getattr(e, "content", "")),
+                    "status": _enum_text(getattr(e, "status", None)) or "",
+                }
+                for e in (getattr(update, "entries", None) or [])[:_ACTIVITY_PLAN_MAX_ENTRIES]
+            ]
+            record = ("plan_update", {"entries": entries})
+        if record is not None:
+            try:
+                self._on_activity(*record)
+            except Exception:
+                logger.warning("ACP activity observer failed", exc_info=True)
 
     async def write_text_file(self, session_id: str, path: str, content: str, **kwargs: Any) -> Any:
         return None  # Not supported in one-shot mode
@@ -795,6 +853,7 @@ async def run_acp_prompt(
     on_process_start: Callable[[int], None] | None = None,
     before_prompt: Callable[[], None] | None = None,
     on_text_delta: Callable[[str], None] | None = None,
+    on_activity: Callable[[str, dict[str, Any]], None] | None = None,
     on_execution_heartbeat: Callable[[dict[str, Any]], None] | None = None,
     permission_handler: Callable[
         [ToolCallUpdate, list[PermissionOption]], Awaitable[RequestPermissionResponse]
@@ -845,6 +904,8 @@ async def run_acp_prompt(
             startup and before sending the provider prompt.
         on_process_start: Optional callback receiving the child PID.
         on_text_delta: Optional callback receiving each assistant text chunk.
+        on_activity: Optional callback receiving ``(event_type, data)`` for
+            tool-call status changes and plan updates (bounded and redacted).
             Observer failures are logged and never interrupt the provider run.
         on_execution_heartbeat: Optional callback receiving provider-neutral
             liveness data while the ACP subprocess and prompt coroutine remain
@@ -867,6 +928,7 @@ async def run_acp_prompt(
     client_impl = _OneShotClient(
         normalized_autonomy,
         on_text_delta=on_text_delta,
+        on_activity=on_activity,
         cwd=cwd,
         permission_handler=permission_handler,
     )
