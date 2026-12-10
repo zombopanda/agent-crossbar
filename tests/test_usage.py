@@ -10,11 +10,11 @@ from agent_crossbar.usage import (
     unavailable_usage,
 )
 
-FIXTURES = Path(__file__).parent / "fixtures" / "usage_jobs"
+FIXTURES = Path(__file__).parent / "fixtures" / "usage_examples"
 
 
 def test_claude_job_replay_sums_unique_request_ids_and_nested_subagent() -> None:
-    fixture = FIXTURES / "1789457044771-job"
+    fixture = FIXTURES / "claude"
     meta = json.loads((fixture / "meta.json").read_text())
 
     usage = extract_claude_usage(
@@ -35,7 +35,7 @@ def test_claude_job_replay_sums_unique_request_ids_and_nested_subagent() -> None
 
     assert len(usage["subagents"]) == 1
     nested = usage["subagents"][0]
-    assert nested["agent_id"] == "a0e481025c4c25ec7"
+    assert nested["agent_id"] == "example"
     assert nested["agent_type"] == "Explore"
     assert nested["input_tokens"] == 2
     assert nested["cache_creation_input_tokens"] == 41285
@@ -69,7 +69,7 @@ def test_acp_native_usage_preserves_provider_fields() -> None:
 
 
 def test_opencode_historical_timeout_without_native_usage_is_explicitly_unavailable() -> None:
-    fixture = FIXTURES / "1789455240484-job"
+    fixture = FIXTURES / "opencode"
     meta = json.loads((fixture / "meta.json").read_text())
     historical = json.loads((fixture / "result.json").read_text())
 
@@ -116,7 +116,7 @@ def test_lazy_tmux_finalization_persists_usage_in_result_and_public_result(
 ) -> None:
     from agent_crossbar.jobs import JobStore
 
-    fixture = FIXTURES / "1789457044771-job"
+    fixture = FIXTURES / "claude"
     fixture_meta = json.loads((fixture / "meta.json").read_text())
     fake_usage = extract_claude_usage(
         cwd=fixture_meta["cwd"],
