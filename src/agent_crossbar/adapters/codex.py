@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from ..discovery_runner import CodexSession, PopenCodexSession, discover_codex_models
-from ..profiles.codex import CODEX_DEFAULT_EFFORT, CODEX_EFFORT_ALIASES, SUPPORT_TIER
-from .base import PUBLIC_EFFORTS, ModelCatalog, ModelInfo, StaticAdapter
+from ..profiles.codex import CODEX_DEFAULT_EFFORT, CODEX_EFFORT_ALIASES, CODEX_EFFORTS, SUPPORT_TIER
+from .base import ModelCatalog, ModelInfo, StaticAdapter
 
 # ── Session factory (injectable for tests) ───────────────────────────────────
 
@@ -99,7 +99,7 @@ class CodexAdapter(StaticAdapter):
             support_tier=SUPPORT_TIER,
             backend="acp",
             supports_interactive=False,
-            effort_map={"low": "low", "medium": "medium", "high": "high", "max": "max"},
+            effort_map={effort: effort for effort in CODEX_EFFORTS},
             # codex-acp v2.13.0 exposes `reasoning_effort` as a
             # `thought_level` session config option.
             supports_acp_effort=True,
@@ -176,7 +176,7 @@ class CodexAdapter(StaticAdapter):
         """
         resolved_public = effort or self.default_effort
         resolved_public = self.effort_aliases.get(resolved_public, resolved_public)
-        if resolved_public not in PUBLIC_EFFORTS:
+        if resolved_public not in self.effort_map:
             return (
                 None,
                 None,

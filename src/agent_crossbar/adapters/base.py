@@ -85,7 +85,7 @@ class LifecycleAdapter(Protocol):
 
 
 def normalize_effort(effort: str, mapping: Mapping[str, str]) -> str:
-    if effort not in PUBLIC_EFFORTS:
+    if effort not in PUBLIC_EFFORTS and effort not in mapping:
         raise ValueError(f"Unknown effort '{effort}'")
     try:
         return mapping[effort]
