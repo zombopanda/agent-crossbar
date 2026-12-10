@@ -145,7 +145,7 @@ class TestCodexAcpReadiness:
         assert result["ready"] is True
 
     def test_codex_readiness_probes_codex_acp_not_acpx(self) -> None:
-        """Codex readiness must probe @agentclientprotocol/codex-acp@1.1.7 --version, not acpx."""
+        """Codex readiness must probe @agentclientprotocol/codex-acp@2.13.0 --version, not acpx."""
         from agent_crossbar.acp_lifecycle import check_codex_acp_readiness
 
         runner = FakeSubprocessRunner(
@@ -159,7 +159,7 @@ class TestCodexAcpReadiness:
         # Three probes: pnpm --version, codex --version, codex-acp --version
         assert len(runner.calls) == 3
         version_call = runner.calls[2]["args"]
-        assert "@agentclientprotocol/codex-acp@1.1.7" in " ".join(version_call), (
+        assert "@agentclientprotocol/codex-acp@2.13.0" in " ".join(version_call), (
             f"Must probe codex-acp pinned package, got: {version_call}"
         )
         assert "--version" in version_call
@@ -292,7 +292,7 @@ class TestAcpAgentCommand:
         from agent_crossbar.acp_runtime import build_acp_agent_command
 
         cmd = build_acp_agent_command("codex")
-        assert cmd == ["pnpm", "dlx", "@agentclientprotocol/codex-acp@1.1.7"], (
+        assert cmd == ["pnpm", "dlx", "@agentclientprotocol/codex-acp@2.13.0"], (
             f"Expected pnpm dlx command with pinned version, got: {cmd}"
         )
 

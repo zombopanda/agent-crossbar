@@ -275,7 +275,7 @@ def check_codex_readiness(runner: Any = None) -> ProbeResult:
     """Probe Codex readiness: pnpm + codex binary + ``codex login status``.
 
     Read-only — never installs packages or hits the network.
-    The pinned ACP bridge (@agentclientprotocol/codex-acp@1.1.7) is a
+    The pinned ACP bridge (@agentclientprotocol/codex-acp@2.13.0) is a
     launch-time dependency verified at agent_start time, not by the doctor.
     """
     if runner is None:

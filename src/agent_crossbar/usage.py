@@ -101,6 +101,8 @@ def _read_transcript_model(path: Path) -> str | None:
             entry = json.loads(line)
         except json.JSONDecodeError:
             continue
+        if not isinstance(entry, dict):
+            continue
         message = entry.get("message")
         model = message.get("model") if isinstance(message, dict) else None
         if isinstance(model, str) and model:
@@ -154,7 +156,7 @@ def _dedup_usage_by_request_id(path: Path) -> dict[str, dict[str, Any]]:
             entry = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if entry.get("type") != "assistant":
+        if not isinstance(entry, dict) or entry.get("type") != "assistant":
             continue
         message = entry.get("message")
         if not isinstance(message, dict):
@@ -163,7 +165,7 @@ def _dedup_usage_by_request_id(path: Path) -> dict[str, dict[str, Any]]:
         if not isinstance(usage, dict):
             continue
         request_id = entry.get("requestId") or entry.get("uuid")
-        if not request_id:
+        if not isinstance(request_id, str) or not request_id:
             continue
         by_request[request_id] = usage
     return by_request
@@ -192,9 +194,12 @@ def _sum_usage_samples_with_status(
     totals = {field: 0 for field in fields}
     seen = {field: False for field in fields}
     invalid: set[str] = set()
+    reported_fields = set().union(*samples)
     for usage in samples:
         for field in fields:
             if field not in usage:
+                if field != "reasoning_tokens" or field in reported_fields:
+                    invalid.add(field)
                 continue
             seen[field] = True
             value = _coerce_token(usage[field])
@@ -273,6 +278,9 @@ def extract_claude_usage(
     """
     if not cwd or not full_session_id:
         return unavailable_usage("native_session_id_missing")
+
+    if Path(full_session_id).name != full_session_id or full_session_id in {".", ".."}:
+        return unavailable_usage("claude_transcript_not_found")
 
     root = projects_root if projects_root is not None else default_claude_projects_root()
     project_dir = root / claude_project_slug(cwd)

@@ -7,7 +7,7 @@ from __future__ import annotations
 SUPPORT_TIER = "supported"
 
 CODEX_MODELS = ["gpt-5.6-sol", "gpt-5.6-terra"]
-CODEX_EFFORTS = ["low", "medium", "high", "max"]
+CODEX_EFFORTS = ["low", "medium", "high", "xhigh", "max"]
 CODEX_EFFORT_ALIASES = {"light": "low"}
 CODEX_DEFAULT_EFFORT = "medium"
 

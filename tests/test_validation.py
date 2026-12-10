@@ -217,7 +217,7 @@ def test_codex_models_efforts_defaults_light_alias_and_xhigh(tmp_path):
     )
 
     assert allowed_models("codex") == ["gpt-5.6-sol", "gpt-5.6-terra"]
-    assert CODEX_EFFORTS == ["low", "medium", "high", "max"]
+    assert CODEX_EFFORTS == ["low", "medium", "high", "xhigh", "max"]
     assert CODEX_EFFORT_ALIASES == {"light": "low"}
     assert CODEX_DEFAULT_EFFORT == "medium"
 
@@ -236,13 +236,12 @@ def test_codex_models_efforts_defaults_light_alias_and_xhigh(tmp_path):
     assert light["ok"] is True
     assert light["effort"] == "low"
 
-    # xhigh is intentionally excluded from the public contract
     xhigh = validate_start_request(
         _make_base_req(profile="codex", transport="print", model="gpt-5.6-terra", effort="xhigh"),
         state_root=tmp_path,
     )
-    assert xhigh["ok"] is False
-    assert xhigh["error"] == "invalid_effort"
+    assert xhigh["ok"] is True
+    assert xhigh["effort"] == "xhigh"
 
 
 @pytest.mark.parametrize(

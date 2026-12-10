@@ -4,6 +4,12 @@ All notable changes to Agent Crossbar.
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-10
+
+Terminal job results now include native token usage when available. Partial transcript data leaves unknown counts empty. Claude transcript parsing tolerates malformed records.
+
+This release restores Reasonix readiness detection, updates the Codex ACP bridge to 2.13.0, and constrains the Python ACP SDK to its compatible pre-1.0 API.
+
 ## [0.4.0] — 2026-09-10
 
 ### Added

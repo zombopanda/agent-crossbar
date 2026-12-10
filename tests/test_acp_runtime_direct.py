@@ -161,7 +161,7 @@ class TestBuildAcpAgentCommand:
         assert build_acp_agent_command("codex") == [
             "pnpm",
             "dlx",
-            "@agentclientprotocol/codex-acp@1.1.7",
+            "@agentclientprotocol/codex-acp@2.13.0",
         ]
 
     def test_unknown_provider_raises_valueerror(self):

@@ -44,7 +44,7 @@ def build_acp_agent_command(provider: str) -> list[str]:
     if provider == "opencode":
         return ["opencode", "acp"]
     if provider == "codex":
-        return ["pnpm", "dlx", "@agentclientprotocol/codex-acp@1.1.7"]
+        return ["pnpm", "dlx", "@agentclientprotocol/codex-acp@2.13.0"]
     raise ValueError(f"Unknown ACP provider: {provider!r}")
 
 
