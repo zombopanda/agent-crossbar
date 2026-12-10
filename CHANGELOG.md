@@ -4,6 +4,17 @@ All notable changes to Agent Crossbar.
 
 ## [Unreleased]
 
+### Changed
+- `job_tail` folds consecutive ACP text chunks (`log_delta`, "ACP output
+  received") and `execution_heartbeat` events into single readable events.
+  The folded event keeps the last source `seq`; `data.first_seq` and
+  `data.chunks` / `data.count` describe the folded range. The event log on disk
+  is unchanged.
+- Running ACP jobs now expose plain agent text via `output_tail` /
+  `output_next_bytes` / `output_since_bytes`.
+- ACP tool-call status changes and plan updates are recorded as compact,
+  redacted `tool_call` / `plan_update` events.
+
 ## [0.5.0] — 2026-12-10
 
 Terminal job results now include native token usage when available. Partial transcript data leaves unknown counts empty. Claude transcript parsing tolerates malformed records.

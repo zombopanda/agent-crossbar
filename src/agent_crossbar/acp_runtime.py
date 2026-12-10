@@ -325,7 +325,27 @@ async def run_acp_job(
                 stage="prompt_delivery",
             )
 
+    # Mirror agent prose into stdout.log so job_tail can serve plain
+    # output_tail / output_since_bytes for a running ACP job (same artifact
+    # contract as print jobs; provider-neutral).
+    text_log_path = job.path / "stdout.log"
+    store.update_job_meta(job_id, {"print_output_path": str(text_log_path)})
+
+    def _record_acp_activity(event_type: str, data: dict[str, Any]) -> None:
+        store.send_event(
+            job_id,
+            level="info",
+            type=event_type,
+            message="ACP tool call" if event_type == "tool_call" else "ACP plan update",
+            data=data,
+        )
+
     def _record_acp_text_delta(text: str) -> None:
+        fd = os.open(str(text_log_path), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        try:
+            os.write(fd, text.encode("utf-8"))
+        finally:
+            os.close(fd)
         store.send_event(
             job_id,
             level="info",
@@ -512,6 +532,7 @@ async def run_acp_job(
             on_process_start=_record_acp_pid,
             before_prompt=_before_prompt,
             on_text_delta=_record_acp_text_delta,
+            on_activity=_record_acp_activity,
             on_execution_heartbeat=_record_acp_execution_heartbeat,
             permission_handler=_handle_permission,
         )
