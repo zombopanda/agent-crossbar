@@ -2,6 +2,14 @@
 
 All notable changes to Agent Crossbar.
 
+## [0.5.3] — 2026-12-17
+
+### Fixed
+- `job_tail` now resumes at the end of the returned snapshot. Output appended
+  during a poll remains available on the next call.
+- Incomplete UTF-8 characters are held until the remaining bytes arrive.
+  Small snapshots also preserve characters that span the start of the window.
+
 ## [0.5.2] — 2026-12-10
 
 ### Fixed

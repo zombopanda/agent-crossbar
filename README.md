@@ -5,7 +5,7 @@
 
 Delegate review, advice, text, and dev work to local coding agents — Codex, Claude, OpenCode — through a single MCP server. One `agent_start` call, one `job_result` answer.
 
-**Experimental developer preview (v0.5.2).** APIs may change. Provider guarantees are qualified by live gates.
+**Experimental developer preview (v0.5.3).** APIs may change. Provider guarantees are qualified by live gates.
 
 Expose to MCP clients with the server key `agents`.
 
