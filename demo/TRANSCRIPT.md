@@ -1,6 +1,8 @@
 # Demo transcript
 
-The GIF shows one Ghostty window and two real MCP calls against fixture `v1`.
+This is the expected sequence for fixture `v1`. The original demo metadata
+records version 0.2.0. For a new recording, use the current
+[model and interaction instructions](PROMPTS.md) and two real provider jobs.
 Provider wording may vary slightly; the semantic answer and pass markers must
 match this transcript.
 
