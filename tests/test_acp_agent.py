@@ -634,12 +634,17 @@ class TestAgentStartAcpRouting:
         """OpenCode without explicit effort must use ACP backend."""
         monkeypatch.setenv("AGENT_CROSSBAR_STATE_DIR", str(tmp_path))
 
+        monkeypatch.setattr(
+            "agent_crossbar.acp_lifecycle.check_opencode_acp_readiness",
+            lambda runner: {"ready": True},
+        )
+
         # Mock discovery for determinism
         from agent_crossbar.adapters.base import ModelCatalog, ModelInfo
 
         mock_catalog = ModelCatalog(
             models=("opencode/test-model",),
-            default_model="opencode/test-model",
+            default_model=None,
             native_efforts=("high", "max"),
             source="mock",
             model_info=(
@@ -673,12 +678,17 @@ class TestAgentStartAcpRouting:
         """OpenCode configures explicit effort through its ACP session selector."""
         monkeypatch.setenv("AGENT_CROSSBAR_STATE_DIR", str(tmp_path))
 
+        monkeypatch.setattr(
+            "agent_crossbar.acp_lifecycle.check_opencode_acp_readiness",
+            lambda runner: {"ready": True},
+        )
+
         # Mock discovery to return a catalog where the model supports high effort
         from agent_crossbar.adapters.base import ModelCatalog, ModelInfo
 
         mock_catalog = ModelCatalog(
             models=("opencode/test-model",),
-            default_model="opencode/test-model",
+            default_model=None,
             native_efforts=("high", "max"),
             source="mock",
             model_info=(

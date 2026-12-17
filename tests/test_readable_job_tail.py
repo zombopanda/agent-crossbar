@@ -271,3 +271,49 @@ def test_acp_job_exposes_output_tail_and_activity(tmp_path):
                 max_runtime_sec=12,
             )
         )
+
+
+def test_snapshot_cursor_excludes_concurrent_append(tmp_path, monkeypatch):
+    store = JobStore(tmp_path)
+    job = store.create_job("opencode", "review", transport="print")
+    path = job.path / "stdout.log"
+    path.write_bytes(b"abc")
+    read = store._read_output_tail
+
+    def append_after_snapshot(path, limit):
+        snapshot = read(path, limit)
+        with path.open("ab") as stream:
+            stream.write(b"d")
+        return snapshot
+
+    monkeypatch.setattr(store, "_read_output_tail", append_after_snapshot)
+    first = store.job_tail(job.job_id, max_bytes=2)
+    assert first["output_tail"]["text"] == "bc"
+    assert first["output_next_bytes"] == 3
+    second = store.job_tail(job.job_id, output_since_bytes=first["output_next_bytes"])
+    assert second["output_tail"]["text"] == "d"
+
+
+def test_tail_retries_incomplete_utf8(tmp_path):
+    store = JobStore(tmp_path)
+    job = store.create_job("opencode", "review", transport="print")
+    path = job.path / "stdout.log"
+    for symbol in ("Я", "€", "🐼"):
+        encoded = symbol.encode()
+        for split in range(1, len(encoded)):
+            path.write_bytes(b"A" + encoded[:split])
+            snapshot = store.job_tail(job.job_id, max_bytes=1)
+            assert snapshot["output_next_bytes"] == 1
+            assert snapshot["output_tail"] is None
+            for offset in (None, 0, 1):
+                result = store.job_tail(job.job_id, output_since_bytes=offset)
+                assert result["output_next_bytes"] == 1
+                if offset == 1:
+                    assert result["output_tail"] is None
+                else:
+                    assert result["output_tail"]["text"] == "A"
+            with path.open("ab") as stream:
+                stream.write(encoded[split:])
+            result = store.job_tail(job.job_id, output_since_bytes=1, max_bytes=1)
+            assert result["output_tail"]["text"] == symbol
+            assert result["output_next_bytes"] == 1 + len(encoded)

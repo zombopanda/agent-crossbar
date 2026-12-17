@@ -5,7 +5,7 @@
 
 Delegate review, advice, text, and dev work to local coding agents — Codex, Claude, OpenCode — through a single MCP server. One `agent_start` call, one `job_result` answer.
 
-**Experimental developer preview (v0.5).** APIs may change. Provider guarantees are qualified by live gates.
+**Experimental developer preview (v0.5.3).** APIs may change. Provider guarantees are qualified by live gates.
 
 Expose to MCP clients with the server key `agents`.
 
@@ -100,19 +100,22 @@ Then verify it with `opencode mcp list`.
 
 ### 4. First Review Flow
 
-With the MCP server running, from any MCP client:
+Choose a model ID from `profile_details.codex.models` in `profiles_list`.
+If the list is empty, check `profile_health` for discovery errors.
+Replace the placeholders and reuse the session ID on every job call.
 
 ```
 1. profiles_list                     → see available profiles and their tiers
 2. profile_health                    → verify readiness before creating jobs
 3. agent_start(
      profile="codex",
-     model="gpt-5.6-sol",
+     model="<discovered-model-id>",
+     client_session_id="<session>",
      prompt="Review my uncommitted changes for security issues.",
      task="review"
    )                                 → creates a review job
-4. job_tail(job_id="<id>")           → stream real-time output
-5. job_result(job_id="<id>")         → get final structured result
+4. job_tail(job_id="<id>", client_session_id="<session>", since_seq=0, output_since_bytes=0)
+5. job_result(job_id="<id>", client_session_id="<session>")         → get final structured result
 ```
 
 ## Tools (8)
@@ -121,21 +124,37 @@ With the MCP server running, from any MCP client:
 |---|------|-------------|
 | 1 | `agent_start` | Start an agent task (ask, review, or dev) in one call |
 | 2 | `profiles_list` | List available agent profiles with support tiers and capabilities |
-| 3 | `profile_health` | Run live readiness probes for all configured profiles |
-| 4 | `job_tail` | Stream incremental job output by sequence number |
+| 3 | `profile_health` | Check readiness for all profiles (60-second probe cache) |
+| 4 | `job_tail` | Poll events by sequence number and output by byte offset |
 | 5 | `job_result` | Get final structured result, exit code, and summary |
-| 6 | `job_send` | Send follow-up input, or a structured owner decision, to a running interactive job |
+| 6 | `job_send` | Send follow-up input, or a structured owner decision, to a job awaiting input or permission |
 | 7 | `job_stop` | Stop a running job gracefully |
 | 8 | `job_list` | List jobs scoped to the current client session |
 
 **Exact 8-tool MCP surface.** No hidden tools, no deprecated aliases.
 
+### Following a job
+
+- Resume events with `since_seq=last_seq`, including when `truncated` is true.
+  Consecutive ACP text chunks and heartbeats can share one event. Its `seq`
+  is the last source sequence. See `data.first_seq` and `data.chunks` or
+  `data.count` for the range. ACP activity can include `tool_call` and
+  `plan_update`. Correlate updates by `tool_call_id` even when titles change.
+- For incremental text, start with `output_since_bytes=0` and pass each
+  returned `output_next_bytes` back as the next offset. Omitting the offset
+  requests a recent snapshot. Output may be absent. Display either
+  `output_tail.text` or ACP text events to avoid duplicate text.
+- While `job_result` returns `result_not_ready`, check `job_tail` for pending
+  decisions and continue polling. Terminal `usage` reports native token counts
+  and provenance. Check `usage.status` for `complete`, `partial` or
+  `unavailable`. A null count means unknown.
+
 ### Session Isolation
 
-By default, all job-access tools (`job_tail`, `job_result`, `job_stop`,
-`job_send`, `job_list`) are scoped to the requesting `client_session_id`.
-A client session can only see and operate on its own jobs; foreign jobs
-return `"error": "job_not_found"` with a `cross_session_note` hint:
+Use a distinct `client_session_id` for each controller session. Jobs created
+without an owner can be accessed by ID from other sessions. Session IDs are
+caller-supplied, so share a state directory only with trusted clients.
+For a job owned by another session, direct access normally returns this hint:
 
 ```json
 {
@@ -166,6 +185,10 @@ owning session. No environment variable or token setup is required —
 `model` is mandatory for every `agent_start` request. Agent Crossbar never
 chooses or falls back to a default model. Use `profiles_list` to inspect the
 currently available model IDs before starting a job.
+
+For Codex and OpenCode, explicit `effort` can select the print backend
+if ACP preflight cannot confirm support. Check the returned `backend`
+before relying on ACP permission handling.
 
 ### Experimental (Installed, Not Guaranteed)
 
@@ -267,10 +290,10 @@ The `doctor` CLI reports readiness and preflight failures only. It does **not** 
 
 - **State directory**: `~/.local/state/agent-crossbar` (override with `AGENT_CROSSBAR_STATE_DIR`)
 - **Job storage**: one directory per job under `jobs/`
-- **Retention**: no automatic cleanup in v0.3 — jobs persist until manually deleted — jobs persist until manually deleted
+- **Retention**: jobs persist until manually deleted
 - **Local audit logs**: full MCP request and response payloads, including
   prompts and results, are written under `telemetry/` with owner-only
-  permissions. They follow the same no-cleanup policy in v0.3.
+  permissions. Treat these files as sensitive and manage retention locally.
 - **No remote telemetry**: these audit logs are not sent remotely; Agent
   Crossbar does not phone home.
 
@@ -282,8 +305,7 @@ root, pass that exact root explicitly; a job ID alone is not enough to locate a
 job across MCP processes:
 
 ```bash
-uv run --directory <agent-crossbar-repo> \
-  python -m agent_crossbar.cli wait-job \
+uvx agent-crossbar wait-job \
   --job-id "<job-id>" \
   --state-dir "<the-state-root-used-by-Agents-MCP>" \
   --timeout-sec 1815
@@ -297,17 +319,15 @@ diff, or absent output.
 
 The waiter intentionally never cancels a job. If an unhandleable blocking
 prompt is visible in `job_tail`, or the declared runtime deadline has elapsed,
-use the explicit stop-then-collect wrapper (never for silence alone):
+choose the matching reason and run one command against the same state root.
 
 ```bash
-python3 ${CODEX_HOME}/skills/quota-aware-delegation/scripts/terminalize_job.py \
-  "<job-id>" blocking_prompt
-# or, after the runtime deadline:
-python3 ${CODEX_HOME}/skills/quota-aware-delegation/scripts/terminalize_job.py \
-  "<job-id>" runtime_deadline
+uvx agent-crossbar terminalize-job --state-dir "<state-root>" --job-id "<job-id>" --reason blocking_prompt
+# After the deadline and grace period
+uvx agent-crossbar terminalize-job --state-dir "<state-root>" --job-id "<job-id>" --reason runtime_deadline
 ```
 
-It calls the existing provider-neutral `job_stop` lifecycle and then waits for
+The command requests a stop and waits for a
 terminal `job_result`. `result_not_ready`, `job_tail`, and durable metadata do
 not authorize replacement; if terminalization itself times out, retain the
 original job and report the unresolved state.
@@ -319,16 +339,12 @@ for the durable `awaiting_input` state.
 
 Development jobs are serialized by a durable per-canonical-cwd writer lease.
 `agent_start(task="dev")` acquires it before provider launch and releases it
-only after a terminal result (or stop). Controller-local fallback must use the
-same configured state through the quota-aware wrapper, which avoids guessing
-the Agents MCP state root:
+only after a terminal result (or stop). For local edits coordinated with these jobs,
+use the same state root and hold the token throughout editing and testing.
 
 ```bash
-python3 ${CODEX_HOME}/skills/quota-aware-delegation/scripts/writer_lease.py \
-  acquire --cwd "<cwd>" --owner-id "<controller-id>" --owner-kind local
-# hold the returned token for the full edit/test window, then:
-python3 ${CODEX_HOME}/skills/quota-aware-delegation/scripts/writer_lease.py \
-  release --token "<token>"
+uvx agent-crossbar writer-lease acquire --state-dir "<state-root>" --cwd "<cwd>" --owner-id "<controller-id>" --owner-kind local
+uvx agent-crossbar writer-lease release --state-dir "<state-root>" --token "<token>"
 ```
 
 The MCP surface remains exactly eight tools; writer-lease commands are an
@@ -339,8 +355,7 @@ missing, or corrupt. If a job record is truly missing or corrupt, an operator
 may use the explicit recovery path after preserving the state directory:
 
 ```bash
-python3 ${CODEX_HOME}/skills/quota-aware-delegation/scripts/writer_lease.py \
-  recover --cwd "<cwd>" --acknowledgement recover-missing-or-corrupt-job
+uvx agent-crossbar writer-lease recover --state-dir "<state-root>" --cwd "<cwd>" --acknowledgement recover-missing-or-corrupt-job
 ```
 
 Recovery refuses nonterminal jobs and corrupt lease files; ordinary
@@ -352,27 +367,14 @@ regression harness, not a provider E2E. Maintainers can run the real provider
 surface gate separately:
 
 ```bash
-uv run --directory <agent-crossbar-repo> \
+uv run --directory "<agent-crossbar-repo>" \
   python scripts/provider_surface_gate.py \
   --profile opencode \
-  --model opencode-go/deepseek-v4-flash \
+  --model "<discovered-model-id>" \
   --task dev \
   --max-runtime-sec 1800 \
-  --artifact-dir /tmp/agent-crossbar-live-opencode-<timestamp>
+  --artifact-dir "<new-artifact-directory>"
 ```
-
-For the full real chain, Codex root runs `gpt-5.6-sol` at `low`, starts the
-native Luna coder with `gpt-5.6-luna` at `xhigh`, and that coder captures route
-output from
-`uv run --directory <codexbar-mcp-repo> delegation-route --lane implementation`, then start the exact routed profile/model/effort
-through Agents MCP and run the source-path waiter above with the same Agents
-MCP state root. This covers Codex root -> native coder -> `delegation_router`
--> Agents MCP -> OpenCode. It is a maintainer-only live gate and is not run in
-provider-credential-free CI.
-
-Reasonix is retained for credential-free compatibility tests but is excluded
-from live gates because its paid quota is exhausted. Use the OpenCode Go
-`opencode-go/*` namespace for DeepSeek live verification.
 
 ### Maintainer live gate prerequisites
 
@@ -390,7 +392,7 @@ unusable on stock `ubuntu-latest` runners. For a semantic dev gate, use a
 fixture that creates a file and runs its tests, then retain the job directory
 and `job_result` evidence for review.
 
-### Optional local admission policy
+## Optional local admission policy
 
 Admission is disabled by default. A configured local Agents process can enable
 the private callback protocol through its `mcp_servers.agents.env` settings:
@@ -480,7 +482,7 @@ Stable error codes are guaranteed across patch versions. The `next_action` field
 | `AGENT_CROSSBAR_ADMISSION_COMMAND` | unset | JSON argv array for the private admission callback |
 | `AGENT_CROSSBAR_ADMISSION_TIMEOUT_SEC` | `5` | Bounded callback timeout in strict mode |
 
-**Migration note**: The old `AGENT_HARNESS_*` env var names still work but emit a `FutureWarning`. Rename them to `AGENT_CROSSBAR_*`. The compat shim will be removed in v0.4.0.
+**Migration note**: The old `AGENT_HARNESS_*` env var names still work but emit a `FutureWarning`. Rename them to `AGENT_CROSSBAR_*`. Current names take precedence when both are set.
 
 ## Architecture
 
@@ -498,7 +500,7 @@ MCP Client (Codex / Claude / OpenCode)
   ACP / claude_bg / tmux / GUI  ← provider backends
 ```
 
-One Python package (`agent-crossbar` on PyPI). Bounded provider adapters under `agent_crossbar.adapters`. No separate plugin packages in v0.3.
+One Python package (`agent-crossbar` on PyPI). Bounded provider adapters under `agent_crossbar.adapters`. Experimental profiles use the same adapter interface.
 
 ## Contributing
 

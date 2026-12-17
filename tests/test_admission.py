@@ -97,7 +97,7 @@ def test_admission_nonzero_fails_closed(monkeypatch):
     assert result.error == "admission_failed"
 
 
-def test_admission_timeout_reaps_child_process_group(monkeypatch, tmp_path: Path):
+def test_admission_timeout_stops_child_process_group(monkeypatch, tmp_path: Path):
     pid_file = tmp_path / "child.pid"
     script = (
         "import pathlib, subprocess, sys, time; "
@@ -118,6 +118,15 @@ def test_admission_timeout_reaps_child_process_group(monkeypatch, tmp_path: Path
         while time.monotonic() < deadline:
             try:
                 os.kill(child_pid, 0)
+                # Linux container PID 1 may leave an exited orphan unreaped.
+                # Signal 0 still succeeds for zombies until they are reaped.
+                if sys.platform == "linux":
+                    try:
+                        stat = Path(f"/proc/{child_pid}/stat").read_text()
+                    except FileNotFoundError:
+                        break
+                    if stat.rsplit(")", 1)[1].split()[0] == "Z":
+                        break
             except ProcessLookupError:
                 break
             time.sleep(0.01)

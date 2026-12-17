@@ -2,14 +2,22 @@
 
 All notable changes to Agent Crossbar.
 
+## [0.5.3] — 2026-12-17
+
+### Fixed
+- `job_tail` now resumes at the end of the returned snapshot. Output appended
+  during a poll remains available on the next call.
+- Incomplete UTF-8 characters are held until the remaining bytes arrive.
+  Small snapshots also preserve characters that span the start of the window.
+
 ## [0.5.2] — 2026-12-10
 
 ### Fixed
-- ACP `tool_call` events no longer lose their title. Progress updates reuse the
+- ACP `tool_call` progress updates can reuse the
   title from the start update, and a bare tool name (opencode sends just
   `read` / `bash`) is extended with the command, path or pattern from
-  `raw_input` / `locations`. Labels are redacted and capped at 200 characters;
-  file contents and tool output are never included.
+  `raw_input` / `locations`. Labels are redacted and capped at 200 characters.
+  Updates without a known title or target may omit the label.
 
 ## [0.5.1] — 2026-12-10
 

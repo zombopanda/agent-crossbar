@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import json
 import os
 import re
@@ -461,33 +462,40 @@ class JobStore:
             return job.path / fallback_name
         return candidate
 
-    def _read_output_tail(self, path: Path, max_bytes: int) -> dict[str, Any] | None:
-        """Return a bounded UTF-8 tail for a provider output artifact."""
-        if max_bytes <= 0 or not path.exists() or not path.is_file():
-            return None
-
+    def _read_output_tail(
+        self, path: Path, max_bytes: int
+    ) -> tuple[dict[str, Any] | None, int | None]:
+        """Return a snapshot and a cursor from the same file read."""
+        if max_bytes <= 0 or not path.is_file():
+            return None, None
         try:
-            size = path.stat().st_size
-            with open(path, "rb") as f:
-                if size > max_bytes:
-                    f.seek(-max_bytes, os.SEEK_END)
-                    raw = f.read(max_bytes)
-                    truncated = True
-                else:
-                    raw = f.read()
-                    truncated = False
+            with path.open("rb") as stream:
+                size = stream.seek(0, os.SEEK_END)
+                start = max(0, size - max_bytes)
+                # A small snapshot can start inside a UTF-8 character.
+                window = max(0, start - 3)
+                stream.seek(window)
+                raw = stream.read(size - window)
+                cut = min(start - window, len(raw))
+                while 0 < cut < len(raw) and raw[cut] & 0xC0 == 0x80:
+                    cut -= 1
+                start = window + cut
+                raw = raw[cut:]
         except OSError:
-            return None
+            return None, None
 
         if not raw:
-            return None
-
+            return None, None
+        # Leave a partially written code point for the next poll.
+        text, consumed = codecs.utf_8_decode(raw, "replace", False)
+        if not consumed:
+            return None, start
         return {
             "path": str(path),
-            "bytes": len(raw),
-            "truncated": truncated,
-            "text": raw.decode("utf-8", errors="replace"),
-        }
+            "bytes": consumed,
+            "truncated": start > 0,
+            "text": text,
+        }, start + consumed
 
     def _read_output_since(
         self, path: Path, offset: int, max_bytes: int
@@ -511,20 +519,19 @@ class JobStore:
             return None, max(0, offset)
         if not raw:
             return None, start
-        preferred_end = min(max_bytes, len(raw))
-        decoded: str | None = None
-        end = preferred_end
-        while end <= len(raw):
-            try:
-                decoded = raw[:end].decode("utf-8")
-                break
-            except UnicodeDecodeError as exc:
-                if exc.reason != "unexpected end of data":
+        # Extend the byte budget only to finish a split code point. If
+        # the writer has not finished it yet, resume at its first byte.
+        limit = min(max_bytes, len(raw))
+        decoded, end = codecs.utf_8_decode(raw[:limit], "replace", False)
+        if end < limit:
+            for boundary in range(limit + 1, len(raw) + 1):
+                suffix, consumed = codecs.utf_8_decode(raw[end:boundary], "replace", False)
+                if consumed:
+                    decoded += suffix
+                    end += consumed
                     break
-                end += 1
-        if decoded is None:
-            end = preferred_end
-            decoded = raw[:end].decode("utf-8", errors="replace")
+        if not end:
+            return None, start
         next_offset = start + end
         return {
             "path": str(path),
@@ -879,17 +886,9 @@ class JobStore:
             meta_key = "tmux_output_path" if transport == "tmux" else "print_output_path"
             output_path = self._safe_job_artifact_path(job, meta.get(meta_key), fallback_name)
             if output_since_bytes is None:
-                output_tail = self._read_output_tail(
+                output_tail, output_next_bytes = self._read_output_tail(
                     output_path, max_bytes or _OUTPUT_TAIL_FALLBACK_BYTES
                 )
-                if output_tail is not None:
-                    # When reading a full tail (no offset), the next byte to
-                    # read from is the current file size — this lets callers
-                    # switch to incremental mode after the first poll.
-                    try:
-                        output_next_bytes = output_path.stat().st_size
-                    except OSError:
-                        output_next_bytes = output_tail["bytes"]
             else:
                 output_tail, output_next_bytes = self._read_output_since(
                     output_path, output_since_bytes, max_bytes or _OUTPUT_TAIL_FALLBACK_BYTES
