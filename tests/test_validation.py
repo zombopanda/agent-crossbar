@@ -173,12 +173,12 @@ def test_sensitivity_all_enum_values_exist():
 # ---------------------------------------------------------------------------
 
 
-def test_alias_deepseek_resolves_to_reasonix(tmp_path):
-    """deepseek is an alias for reasonix; validation must succeed and resolve."""
-    req = _make_base_req(profile="deepseek", model="deepseek-v4-flash")
+def test_alias_deepseek_resolves_to_opencode(tmp_path):
+    """deepseek is an alias for opencode; validation must succeed and resolve."""
+    req = _make_base_req(profile="deepseek", model="deepseek/deepseek-flash")
     result = validate_start_request(req, state_root=tmp_path)
     assert result["ok"] is True
-    assert result["profile"] == "reasonix"
+    assert result["profile"] == "opencode"
 
 
 @pytest.mark.parametrize(
@@ -343,7 +343,7 @@ def test_opencode_profile_exposes_all_opencode_go_models_and_defaults(tmp_path):
 def test_resolve_profile_deepseek_alias():
     ok, resolved = resolve_profile("deepseek")
     assert ok is True
-    assert resolved == "reasonix"
+    assert resolved == "opencode"
 
 
 @pytest.mark.parametrize("profile", ["opus", "fable"])
@@ -354,6 +354,14 @@ def test_resolve_profile_accepts_claude_aliases(profile):
 
 
 # ---------------------------------------------------------------------------
+def test_advertised_deepseek_alias_matches_resolution():
+    """The alias listed by a profile must be the one resolution follows."""
+    from agent_crossbar.profiles import opencode, reasonix
+
+    assert opencode.build_entry()["aliases"] == ["deepseek"]
+    assert reasonix.build_entry()["aliases"] == []
+
+
 # list_profiles must remain canonical-only (no aliases leaked)
 # ---------------------------------------------------------------------------
 

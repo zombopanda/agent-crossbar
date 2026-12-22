@@ -24,7 +24,7 @@ REPRESENTATIVE_CATALOGS: dict[str, ModelCatalog] = {
         source="test fixture",
     ),
     "opencode": ModelCatalog(
-        models=("opencode-go/qwen3.6-plus", "opencode-go/glm-5.2"),
+        models=("opencode-go/qwen3.6-plus", "opencode-go/glm-5.2", "deepseek/deepseek-flash"),
         default_model="opencode-go/qwen3.6-plus",
         native_efforts=("low", "medium", "high"),
         source="test fixture",

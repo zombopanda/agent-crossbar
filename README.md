@@ -180,7 +180,7 @@ owning session. No environment variable or token setup is required —
 |---------|-------|---------|-----|-----------------|
 | `codex` | ask, review, dev | ACP one-shot (including explicit effort) | macOS, Linux | Required on every call |
 | `claude` | ask, review, dev | Native `claude_bg`; **interactive-only** — non-interactive `agent_start` is rejected with `interactive_required` | macOS, Linux | Required on every call |
-| `opencode` | ask, review, dev | ACP one-shot (including explicit effort); owner permission decisions held through `job_send` | macOS, Linux | Required on every call |
+| `opencode` | ask, review, dev | ACP one-shot (including explicit effort); owner permission decisions held through `job_send`; alias `deepseek` | macOS, Linux | Required on every call |
 
 `model` is mandatory for every `agent_start` request. Agent Crossbar never
 chooses or falls back to a default model. Use `profiles_list` to inspect the

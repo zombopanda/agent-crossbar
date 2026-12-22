@@ -39,7 +39,7 @@ CANONICAL_PROFILES: frozenset[str] = frozenset(
 
 # Canonical aliases.
 PROFILE_ALIASES: dict[str, str] = {
-    "deepseek": "reasonix",
+    "deepseek": "opencode",
     "opus": "claude",
     "fable": "claude",
 }

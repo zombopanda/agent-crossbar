@@ -2,6 +2,14 @@
 
 All notable changes to Agent Crossbar.
 
+## [Unreleased]
+
+### Changed
+- The `deepseek` profile alias now resolves to `opencode` instead of `reasonix`,
+  which is no longer maintained upstream. Pass an OpenCode model ID such as
+  `deepseek/deepseek-flash`. The `opencode` profile is noninteractive, so use
+  `profile="reasonix"` if you still need an interactive session.
+
 ## [0.5.3] — 2026-12-17
 
 ### Fixed

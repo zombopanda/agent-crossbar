@@ -320,7 +320,7 @@ async def _check_job_is_listed(
 
 
 def _reasonix_sentinel_with_footer(output: str, *, profile: str) -> bool:
-    if profile.casefold() not in {"reasonix", "deepseek"}:
+    if profile.casefold() != "reasonix":
         return False
     lines = [line.strip() for line in output.strip().splitlines() if line.strip()]
     return (
@@ -745,7 +745,7 @@ def _check_sentinel(case: GateCase, output: str) -> CheckResult:
     if case.interactive:
         output = _clean_ansi(output)
     claude_profile = case.profile.casefold() in {"claude", "opus", "fable"}
-    reasonix_profile = case.profile.casefold() in {"reasonix", "deepseek"}
+    reasonix_profile = case.profile.casefold() == "reasonix"
     if reasonix_profile:
         if case.interactive:
             # tmux TUI pipes the echoed prompt — look for second occurrence
@@ -1072,7 +1072,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     cases = _cases_from_args(args)
-    if any(case.profile.casefold() in {"reasonix", "deepseek"} for case in cases):
+    if any(case.profile.casefold() == "reasonix" for case in cases):
         print(
             "Reasonix live gates are disabled; use OpenCode Go opencode-go/* instead.",
             file=sys.stderr,
