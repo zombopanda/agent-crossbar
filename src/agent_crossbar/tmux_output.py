@@ -357,7 +357,7 @@ def interactive_tmux_output_complete(
         return False
 
     profile = (profile or "").casefold()
-    if profile in {"reasonix", "deepseek"}:
+    if profile == "reasonix":
         return _reasonix_output_complete(text)
     if profile in {"claude", "opus"}:
         # Validate cursor data before ordinary marker matching.  Otherwise a
@@ -436,7 +436,7 @@ def interactive_tmux_output_summary(
 
 def interactive_tmux_session_resumed(output: str, *, profile: str | None = None) -> bool:
     profile = (profile or "").casefold()
-    if profile and profile not in {"reasonix", "deepseek"}:
+    if profile and profile != "reasonix":
         return False
     return _SESSION_RESUMED_RE.search(normalize_tmux_output(output)) is not None
 
@@ -553,7 +553,7 @@ def _opencode_status_line(line: str) -> bool:
 
 def _completion_marker_index(text: str, *, profile: str | None = None) -> int:
     profile = (profile or "").casefold()
-    if profile in {"reasonix", "deepseek"}:
+    if profile == "reasonix":
         matches = list(_REASONIX_REPLY_RE.finditer(text))
         return matches[-1].start() if matches else -1
     if profile in {"claude", "opus"}:

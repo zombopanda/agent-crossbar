@@ -20,7 +20,7 @@ REASONIX_MODELS: list[str] = []
 
 def build_entry() -> dict:
     return {
-        "aliases": ["deepseek"],
+        "aliases": [],
         "models": [],
         "operations": ["review", "text", "advice", "dev"],
         "interactive": True,

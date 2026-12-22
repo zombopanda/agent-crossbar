@@ -10,7 +10,7 @@ from agent_crossbar.tmux_output import (
 )
 
 
-@pytest.mark.parametrize("profile", ["reasonix", "deepseek"])
+@pytest.mark.parametrize("profile", ["reasonix"])
 def test_reasonix_busy_prompt_does_not_fall_through_to_opencode(profile):
     output = """
 waiting for model…
@@ -24,7 +24,7 @@ esc to stop
     assert interactive_tmux_output_complete(output, profile=profile) is False
 
 
-@pytest.mark.parametrize("profile", ["reasonix", "deepseek"])
+@pytest.mark.parametrize("profile", ["reasonix"])
 def test_reasonix_reply_followed_by_ready_prompt_is_complete(profile):
     output = """
 ‹ reply

@@ -24,7 +24,7 @@ OPENCODE_MODELS = [
 
 def build_entry() -> dict:
     return {
-        "aliases": [],
+        "aliases": ["deepseek"],
         "models": OPENCODE_MODELS,
         "operations": ["review", "text", "advice", "dev"],
         "interactive": False,

@@ -20,7 +20,9 @@ class SmokeCase:
 
 
 CASES = (
-    SmokeCase(profile="deepseek", model="deepseek-v4-flash", sentinel="DEEPSEEK_LIVE_SMOKE_OK"),
+    SmokeCase(
+        profile="deepseek", model="deepseek/deepseek-flash", sentinel="DEEPSEEK_LIVE_SMOKE_OK"
+    ),
 )
 
 
